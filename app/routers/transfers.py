@@ -7,74 +7,101 @@ from app.schemas import TransferRequest
 
 from app.services.blockchain import create_transaction
 
+
 router = APIRouter(
     prefix="/api",
     tags=["Transfers"]
 )
+
 
 @router.post("/transfers")
 def transfer(
     data: TransferRequest,
     db: Session = Depends(get_db)
 ):
-    # Validate amount
+
+    # Validate transfer amount
     if data.amount <= 0:
+
         raise HTTPException(
             status_code=400,
             detail="Amount must be greater than zero"
         )
-    # Prevent self transfer
+
+
+    # Prevent sending to same user
     if data.from_user_id == data.to_user_id:
+
         raise HTTPException(
             status_code=400,
             detail="Cannot transfer to yourself"
         )
-    # Idempotency check
-    # Same request should not execute twice
+
+
+    # Prevent duplicate transfer requests
     existing_transaction = (
         db.query(Transaction)
         .filter(
-            Transaction.client_request_id ==
+            Transaction.client_request_id
+            ==
             data.client_request_id
         )
         .first()
     )
+
+
     if existing_transaction:
 
         return {
-            "message": "Transaction already processed",
-            "tx_hash": existing_transaction.tx_hash,
-            "status": existing_transaction.status
+            "message":
+            "Transaction already processed",
+
+            "tx_hash":
+            existing_transaction.tx_hash,
+
+            "status":
+            existing_transaction.status
         }
-    # Find sender
+
+
+    # Get sender
     sender = (
         db.query(User)
         .filter(
-            User.id == data.from_user_id
+            User.id ==
+            data.from_user_id
         )
         .first()
     )
+
+
     if not sender:
+
         raise HTTPException(
             status_code=404,
             detail="Sender not found"
         )
 
-    # Find receiver
+
+    # Get receiver
     receiver = (
         db.query(User)
         .filter(
-            User.id == data.to_user_id
+            User.id ==
+            data.to_user_id
         )
         .first()
     )
 
 
     if not receiver:
+
         raise HTTPException(
             status_code=404,
             detail="Receiver not found"
         )
+
+
     # Check balance
     if sender.balance < data.amount:
 
@@ -82,19 +109,24 @@ def transfer(
             status_code=400,
             detail="Insufficient balance"
         )
+
+
     # Get wallets
     sender_wallet = (
         db.query(Wallet)
         .filter(
-            Wallet.user_id == sender.id
+            Wallet.user_id ==
+            sender.id
         )
         .first()
     )
 
+
     receiver_wallet = (
         db.query(Wallet)
         .filter(
-            Wallet.user_id == receiver.id
+            Wallet.user_id ==
+            receiver.id
         )
         .first()
     )
@@ -106,20 +138,27 @@ def transfer(
             status_code=404,
             detail="Wallet not found"
         )
-    # Execute dry-run blockchain
+
+
+    # Create simulated blockchain transaction
     blockchain_tx = create_transaction(
 
-        sender=sender_wallet.address,
+        sender=
+        sender_wallet.address,
 
-        receiver=receiver_wallet.address,
+        receiver=
+        receiver_wallet.address,
 
-        amount=data.amount
-
+        amount=
+        data.amount
     )
-    # Save transaction
+
+
+    # Save blockchain transaction history
     transaction = Transaction(
 
-        tx_hash=blockchain_tx["tx_hash"],
+        tx_hash=
+        blockchain_tx["tx_hash"],
 
         client_request_id=
         data.client_request_id,
@@ -144,36 +183,50 @@ def transfer(
 
     )
 
+
     try:
 
         db.add(transaction)
 
-        # Update balances only if confirmed
+
+        # Handle failed blockchain transaction
+        if blockchain_tx["status"] == "FAILED":
+
+            db.commit()
+
+            raise HTTPException(
+                status_code=400,
+                detail="Blockchain transaction failed"
+            )
+
+
+        # Update balances only after confirmation
         if blockchain_tx["status"] == "CONFIRMED":
 
             sender.balance -= data.amount
 
             receiver.balance += data.amount
 
-        # FAILED transaction:
-        # balance remains unchanged
 
         db.commit()
 
-
         db.refresh(transaction)
+
+
+    except HTTPException:
+
+        raise
+
 
     except Exception as e:
 
         db.rollback()
 
         raise HTTPException(
-
             status_code=500,
-
             detail=f"Transfer failed: {str(e)}"
-
         )
+
 
     return {
 
@@ -197,5 +250,4 @@ def transfer(
 
         "asset":
         transaction.asset
-
     }

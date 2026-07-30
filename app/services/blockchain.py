@@ -1,40 +1,58 @@
 import uuid
+import hashlib
 
 
+# Generate a simulated blockchain wallet
 def generate_wallet():
+
+    private_key = uuid.uuid4().hex
+
+    address = (
+        "0x"
+        + hashlib.sha256(
+            private_key.encode()
+        ).hexdigest()[:40]
+    )
 
     return {
 
-        "address":
-        "0x" + uuid.uuid4().hex[:40],
+        "address": address,
 
-        "private_key":
-        uuid.uuid4().hex
+        "private_key": private_key
     }
 
+
+# Create a simulated blockchain transaction
 def create_transaction(
         sender,
         receiver,
         amount
 ):
 
+    transaction_data = (
+        f"{sender}-{receiver}-{amount}"
+    )
+
+
+    tx_hash = (
+        "0x"
+        + hashlib.sha256(
+            transaction_data.encode()
+        ).hexdigest()
+    )
+
+
     return {
 
-        "tx_hash":
-        "0x" + uuid.uuid4().hex,
+        "tx_hash": tx_hash,
 
-        "sender":
-        sender,
+        "sender": sender,
 
-        "receiver":
-        receiver,
+        "receiver": receiver,
 
-        "amount":
-        amount,
+        "amount": amount,
 
-        "status":
-        "CONFIRMED",
+        "status": "CONFIRMED",
 
-        "confirmations":
-        12
+        "confirmations": 12
     }

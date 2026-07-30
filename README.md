@@ -700,7 +700,7 @@ PYTHONPATH=. pytest
 Current result:
 
 ```
-9 passed
+10 passed
 ```
 
 Test scenarios include:
@@ -712,6 +712,8 @@ Test scenarios include:
 - Duplicate deposit
 - USDT transfer
 - Duplicate transfer
+- Insufficient balance transfer
+- Invalid amount transfer
 - Failed blockchain transaction
 - Transaction history validation
 

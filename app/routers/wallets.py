@@ -118,6 +118,12 @@ def deposit_usdt(
 
     )
 
+    if tx["status"] == "FAILED":
+        raise HTTPException(
+        status_code=400,
+        detail="Blockchain transaction failed"
+    )
+
     # duplicate protection
 
     existing=db.query(Transaction).filter(
